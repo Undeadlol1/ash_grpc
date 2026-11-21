@@ -238,6 +238,7 @@ defmodule AshGrpc.Handler do
     {clear, fields} = Enum.split_with(spec.request_fields, &(&1.source == :clear_fields))
 
     with {:ok, values} <- decode_fields(spec, fields, request),
+         values = without_empty_strings(spec, values),
          {:ok, cleared} <- cleared(clear, fields, values, request) do
       {read, values} = Enum.split_with(values, fn {field, _value} -> field.source in @read end)
 
@@ -267,6 +268,16 @@ defmodule AshGrpc.Handler do
       end
     end
   end
+
+  # Ash casts "" to nil; on an update only `clear_fields` may set nil, so "" is "not sent".
+  defp without_empty_strings(%{action_type: :update}, values),
+    do:
+      Enum.reject(
+        values,
+        &match?({%{source: source, kind: :string}, ""} when source in [:argument, :attribute], &1)
+      )
+
+  defp without_empty_strings(_spec, values), do: values
 
   defp bulk(spec, values) do
     case Enum.find(spec.request_fields, &(&1.source in @bulk)) do

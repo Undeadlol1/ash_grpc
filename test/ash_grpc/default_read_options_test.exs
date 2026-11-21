@@ -576,6 +576,17 @@ defmodule AshGrpc.DefaultReadOptionsTest do
       assert {updated.title, updated.note} == {"z", nil}
     end
 
+    test "GIVEN an update WHEN the client sends an empty string THEN the attribute is left alone" do
+      server = serve()
+      [doc] = seed(server, [{"a", 1}])
+      Ash.update!(doc, %{note: "keep me"})
+
+      for rpc <- [:keep_doc, :change_doc] do
+        assert {:ok, %{result: updated}} = call(server, rpc, id: doc.id, title: "z", note: "")
+        assert {updated.title, updated.note} == {"z", "keep me"}
+      end
+    end
+
     test "GIVEN clear_fields: false WHEN the request message is built THEN it has no such field" do
       server = serve()
 
