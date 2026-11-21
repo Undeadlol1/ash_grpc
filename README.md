@@ -54,7 +54,7 @@ service Posts {
 Every public attribute, calculation, aggregate and relationship of `Post` is a
 field. A call runs the Ash action as the caller, with its policies. The
 request of `ListPosts` can page, sort and filter, and `CreatePost` takes the
-attributes the `:create` action accepts. Nothing else is written. That's it.
+public attributes the `:create` action accepts. Nothing else is written. That's it.
 
 ## Installation
 
@@ -134,7 +134,11 @@ config :ash_grpc,
 
 ## What is not supported
 
-`:term`, arrays that allow nil items.
+These are rejected when the project compiles, with the reason: `:term`,
+`:function`, `:module`, `:vector` (use `{:array, :float}`), `:file` (use
+`:binary`), `:range`, a `:struct` without `fields` or an embedded
+`instance_of`, a `:keyword` or `:tuple` without `fields`, a union without
+types, and arrays that allow nil items.
 
 Two things that may surprise you:
 
