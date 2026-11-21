@@ -285,6 +285,33 @@ defmodule AshGrpc.PageSortFilterTest do
       end
     end
 
+    test "a bad filter or sort says what is wrong without module names or nil", %{
+      channel: channel,
+      metadata: metadata
+    } do
+      descriptions = fn request ->
+        assert {:error, %RPCError{details: [detail | _]}} =
+                 Stub.search_books(channel, request, metadata: metadata)
+
+        for violation <- BadRequest.decode(detail.value).field_violations,
+            do: violation.description
+      end
+
+      filter = fn map -> %V1.SearchBooksRequest{filter: Types.encode(:struct, map)} end
+
+      assert descriptions.(filter.(%{"nope" => "x"})) == [
+               ~s(Invalid value provided for filter: "nope" is not a field this rpc sends.)
+             ]
+
+      assert descriptions.(%V1.SearchBooksRequest{sort: "nope"}) == [
+               ~s(Invalid value provided for sort: "nope" is not a field this rpc sends.)
+             ]
+
+      assert descriptions.(filter.(%{"pages" => %{"near" => 3}})) == [
+               ~s(Invalid value provided for filter: "near" is not a field or operator this filter knows.)
+             ]
+    end
+
     test "a filter cannot reach records the policies hide", %{
       channel: channel,
       owner: owner,
