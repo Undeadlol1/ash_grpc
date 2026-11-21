@@ -60,7 +60,8 @@ A map is a `google.protobuf.Struct`, which is JSON: atoms, decimals and dates
 are sent as the strings Jason renders, and every number is a `double`, so an
 integer above 2^53 loses precision. A request Struct reaches Ash as a map with
 string keys, whole numbers as integers, then Ash casts it (`fields`
-constraints included). A `.proto` that uses one imports
+constraints included). NaN and infinity cannot be written in JSON, so a request
+Struct holding either is `INVALID_ARGUMENT`. A `.proto` that uses one imports
 `google/protobuf/struct.proto`. A Struct has presence of its own and is never
 written `optional`. Changing a field between `string` and Struct is a breaking
 change, like any other change of type.

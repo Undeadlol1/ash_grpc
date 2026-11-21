@@ -64,6 +64,21 @@ defmodule AshGrpc.TypesTest do
     assert DateTime.compare(decoded, instant) == :eq
   end
 
+  test "a Struct holding NaN or infinity does not decode, however deep" do
+    for number <- [:nan, :infinity, :negative_infinity] do
+      value = %Google.Protobuf.Value{kind: {:number_value, number}}
+
+      nested = %Google.Protobuf.Value{
+        kind: {:list_value, %Google.Protobuf.ListValue{values: [value]}}
+      }
+
+      for field <- [value, nested] do
+        assert Types.decode(:struct, %Google.Protobuf.Struct{fields: %{"n" => field}}) ==
+                 {:error, "has a number that is NaN or infinite, which a Struct cannot hold"}
+      end
+    end
+  end
+
   test "a timestamp outside the date range does not decode" do
     assert {:error, _message} =
              Types.decode(:timestamp, %Timestamp{seconds: 999_999_999_999_999, nanos: 0})
