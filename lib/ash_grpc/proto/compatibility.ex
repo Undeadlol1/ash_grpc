@@ -6,8 +6,8 @@ defmodule AshGrpc.Proto.Compatibility do
       AshGrpc.Proto.Compatibility.check(committed_text, new_text)
       #=> :ok | ["message Post: field 3 ... was removed ..."]
 
-  Breaking: a field number that now means something else (name, type,
-  optional or repeated), a field that is gone without its number being
+  Breaking: a package that changed, a field number that now means something
+  else (name, type, optional or repeated, or the oneof it sits in), a field that is gone without its number being
   `reserved`, a `reserved` number that is free again or in use, a message,
   service, rpc or subscription that is gone, an rpc whose request or response
   type changed, and a unary rpc that became a stream or the reverse (on either side).
@@ -22,7 +22,7 @@ defmodule AshGrpc.Proto.Compatibility do
   @field ~r/^  (?:(optional|repeated) )?([\w.]+) (\w+) = (\d+)(?: \[deprecated = true\])?;$/
   @reserved ~r/^  reserved (\d+(?:, \d+)*);$/
   @rpc ~r/^  rpc (\w+)\(((?:stream )?\w+)\) returns \(((?:stream )?\w+)\)( \{|;)$/
-  @ignored [~r/^$/, ~r/^syntax = "proto3";$/, ~r/^package [\w.]+;$/, ~r/^import "[\w\/.]+";$/]
+  @ignored [~r/^$/, ~r/^syntax = "proto3";$/, ~r/^import "[\w\/.]+";$/]
 
   @doc "`:ok`, or one sentence per breaking change."
   @spec check(String.t(), String.t()) :: :ok | [String.t()]
@@ -30,12 +30,22 @@ defmodule AshGrpc.Proto.Compatibility do
     old = parse(old_text)
     new = parse(new_text)
 
-    case enum_changes(old.enums, new.enums) ++
+    case package_changes(old.package, new.package) ++
+           enum_changes(old.enums, new.enums) ++
            message_changes(old.messages, new.messages) ++
            service_changes(old.services, new.services) do
       [] -> :ok
       changes -> changes
     end
+  end
+
+  defp package_changes(package, package), do: []
+
+  defp package_changes(old, new) do
+    [
+      "package changed from `#{old}` to `#{new}`. Clients are generated " <>
+        "with the package in every call's name."
+    ]
   end
 
   defp enum_changes(old, new) do
@@ -80,8 +90,8 @@ defmodule AshGrpc.Proto.Compatibility do
 
           {:ok, new_field} ->
             [
-              "message #{name}: field #{number} changed from `#{describe(old_field)}` " <>
-                "to `#{describe(new_field)}`. Give the new meaning a new number and " <>
+              "message #{name}: field #{number} changed from `#{describe_changed(old_field)}` " <>
+                "to `#{describe_changed(new_field)}`. Give the new meaning a new number and " <>
                 "add `reserved #{number}` to #{name}."
             ]
 
@@ -113,6 +123,9 @@ defmodule AshGrpc.Proto.Compatibility do
   defp describe(%{label: label, type: type, name: name}) do
     Enum.join(Enum.reject([label, type, name], &(&1 == "")), " ")
   end
+
+  defp describe_changed(%{oneof: nil} = field), do: describe(field)
+  defp describe_changed(field), do: "#{describe(field)} in oneof #{field.oneof}"
 
   defp service_changes(old, new) do
     Enum.flat_map(Enum.sort(old), fn {name, rpcs} ->
@@ -149,7 +162,10 @@ defmodule AshGrpc.Proto.Compatibility do
       text
       |> String.split("\n")
       |> Enum.with_index(1)
-      |> Enum.reduce({:top, %{messages: %{}, services: %{}, enums: %{}}}, &parse_line/2)
+      |> Enum.reduce(
+        {:top, %{package: nil, messages: %{}, services: %{}, enums: %{}}},
+        &parse_line/2
+      )
 
     schema
   end
@@ -171,6 +187,10 @@ defmodule AshGrpc.Proto.Compatibility do
     cond do
       Enum.any?(@ignored, &Regex.match?(&1, line)) ->
         {:ok, & &1}
+
+      match = Regex.run(~r/^package ([\w.]+);$/, line) ->
+        [_, package] = match
+        {:ok, fn {c, s} -> {c, %{s | package: package}} end}
 
       match = Regex.run(~r/^enum (\w+) \{$/, line) ->
         [_, name] = match
@@ -207,22 +227,34 @@ defmodule AshGrpc.Proto.Compatibility do
     end
   end
 
-  defp line_event({:oneof, name}, "  }"), do: {:ok, fn {_c, s} -> {{:message, name}, s} end}
+  defp line_event({:oneof, name, _oneof}, "  }"),
+    do: {:ok, fn {_c, s} -> {{:message, name}, s} end}
 
-  defp line_event({:oneof, name}, "  " <> member), do: line_event({:message, name}, member)
-  defp line_event({:oneof, _name}, _line), do: :error
+  defp line_event({:oneof, name, oneof}, "  " <> member) do
+    case Regex.run(@field, member) do
+      [_, label, type, field_name, number] ->
+        field = %{label: label, type: type, name: field_name, oneof: oneof}
+        {:ok, fn {c, s} -> {c, put_field(s, name, String.to_integer(number), field)} end}
+
+      nil ->
+        :error
+    end
+  end
+
+  defp line_event({:oneof, _name, _oneof}, _line), do: :error
 
   defp line_event({:message, name}, line) do
     cond do
       line == "}" ->
         {:ok, fn {_c, s} -> {:top, s} end}
 
-      Regex.match?(~r/^  oneof \w+ \{$/, line) ->
-        {:ok, fn {_c, s} -> {{:oneof, name}, s} end}
+      match = Regex.run(~r/^  oneof (\w+) \{$/, line) ->
+        [_, oneof] = match
+        {:ok, fn {_c, s} -> {{:oneof, name, oneof}, s} end}
 
       match = Regex.run(@field, line) ->
         [_, label, type, field_name, number] = match
-        field = %{label: label, type: type, name: field_name}
+        field = %{label: label, type: type, name: field_name, oneof: nil}
 
         {:ok, fn {c, s} -> {c, put_field(s, name, String.to_integer(number), field)} end}
 

@@ -59,6 +59,74 @@ defmodule AshGrpc.Proto.CompatibilityTest do
       assert change =~ "field 2 changed from `optional string title` to `string title`"
     end
 
+    test "a package that changed" do
+      old = proto(@base)
+      new = String.replace(old, "package blog.v1;", "package blog.v2;")
+
+      assert Compatibility.check(old, new) == [
+               "package changed from `blog.v1` to `blog.v2`. Clients are generated " <>
+                 "with the package in every call's name."
+             ]
+    end
+
+    test "a field moved into a oneof" do
+      new =
+        String.replace(
+          @base,
+          "  string body = 3;\n",
+          "  oneof kind {\n    string body = 3;\n  }\n"
+        )
+
+      assert [
+               "message Post: field 3 changed from `string body` to `string body in oneof kind`" <>
+                 _
+             ] =
+               check(new)
+    end
+
+    test "a field moved out of a oneof" do
+      old =
+        proto(
+          String.replace(
+            @base,
+            "  string body = 3;\n",
+            "  oneof kind {\n    string body = 3;\n  }\n"
+          )
+        )
+
+      assert [
+               "message Post: field 3 changed from `string body in oneof kind` to `string body`" <>
+                 _
+             ] =
+               Compatibility.check(old, proto(@base))
+    end
+
+    test "a field moved between oneofs" do
+      old =
+        proto(
+          String.replace(
+            @base,
+            "  string body = 3;\n",
+            "  oneof kind {\n    string body = 3;\n  }\n"
+          )
+        )
+
+      new =
+        proto(
+          String.replace(
+            @base,
+            "  string body = 3;\n",
+            "  oneof other {\n    string body = 3;\n  }\n"
+          )
+        )
+
+      assert [
+               "message Post: field 3 changed from `string body in oneof kind` to `string body in oneof other`" <>
+                 _
+             ] =
+               Compatibility.check(old, new)
+    end
+
     test "a field removed without reserving its number" do
       new = String.replace(@base, "  string body = 3;\n", "")
       assert [change] = check(new)
