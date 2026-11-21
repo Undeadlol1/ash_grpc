@@ -20,6 +20,17 @@ defmodule AshGrpc.FieldNumbers do
         bad = for {name, number} <- fields, not (is_integer(number) and number > 0), do: name
         error(module, path, "Field numbers must be positive integers; not for #{inspect(bad)}.")
 
+      Enum.any?(numbers, &(&1 > @highest or &1 in @protobuf_only)) ->
+        bad =
+          for {name, number} <- fields, number > @highest or number in @protobuf_only, do: name
+
+        error(
+          module,
+          path,
+          "Field numbers must be between 1 and #{@highest}, and not in " <>
+            "#{inspect(@protobuf_only)}, which protobuf keeps for itself; not for #{inspect(bad)}."
+        )
+
       duplicates(names) != [] ->
         error(module, path, "Field names repeat: #{inspect(duplicates(names))}.")
 
