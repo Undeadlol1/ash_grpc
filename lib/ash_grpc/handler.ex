@@ -269,13 +269,16 @@ defmodule AshGrpc.Handler do
     end
   end
 
-  # Ash casts "" to nil; on an update only `clear_fields` may set nil, so "" is "not sent".
-  defp without_empty_strings(%{action_type: :update}, values),
-    do:
-      Enum.reject(
-        values,
-        &match?({%{source: source, kind: :string}, ""} when source in [:argument, :attribute], &1)
-      )
+  # Ash casts "" to nil (unless the type allows empty); on an update only `clear_fields` may set nil, so "" is "not sent".
+  defp without_empty_strings(%{action_type: :update}, values) do
+    Enum.reject(values, fn
+      {%{source: source, kind: :string} = field, ""} when source in [:argument, :attribute] ->
+        field[:constraints][:allow_empty?] != true
+
+      _other ->
+        false
+    end)
+  end
 
   defp without_empty_strings(_spec, values), do: values
 
