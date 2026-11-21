@@ -16,6 +16,22 @@ defmodule AshGrpc.TypesTest do
     assert Types.encode(:bool, false) == false
   end
 
+  test "an integer outside its protobuf type is OUT_OF_RANGE" do
+    assert Types.encode(:int64, 9_223_372_036_854_775_807) == 9_223_372_036_854_775_807
+    assert Types.encode(:uint32, 4_294_967_295) == 4_294_967_295
+
+    for {kind, value} <- [
+          int64: 9_223_372_036_854_775_808,
+          int64: -9_223_372_036_854_775_809,
+          uint32: -1,
+          uint32: 4_294_967_296
+        ] do
+      error = assert_raise GRPC.RPCError, fn -> Types.encode(kind, value) end
+      assert error.status == GRPC.Status.out_of_range()
+      assert error.message == "A number in the answer does not fit in #{kind}"
+    end
+  end
+
   test "a double encodes an integer as a float" do
     assert Types.encode(:double, 3) === 3.0
     assert Types.encode(:double, 2.5) === 2.5

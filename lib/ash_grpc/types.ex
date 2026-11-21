@@ -72,6 +72,11 @@ defmodule AshGrpc.Types do
     Ash.Type.Keyword => "is a keyword list without `fields` constraints"
   }
 
+  @int_ranges %{
+    int64: -9_223_372_036_854_775_808..9_223_372_036_854_775_807,
+    uint32: 0..4_294_967_295
+  }
+
   @strings [:string, :atom, :date, :time, :naive_datetime, :duration, :decimal, :base64]
 
   @type kind ::
@@ -505,6 +510,17 @@ defmodule AshGrpc.Types do
   def encode(:string, %Ash.CiString{} = value), do: to_string(value)
   def encode(:atom, value) when is_atom(value), do: Atom.to_string(value)
   def encode(:double, value) when is_integer(value), do: value * 1.0
+
+  def encode(kind, value) when is_integer(value) and is_map_key(@int_ranges, kind) do
+    if value in @int_ranges[kind] do
+      value
+    else
+      raise GRPC.RPCError,
+        status: :out_of_range,
+        message: "A number in the answer does not fit in #{kind}"
+    end
+  end
+
   def encode(_kind, value), do: value
 
   @doc "A protobuf value as Ash input, or why it is malformed; Ash casts the rest."

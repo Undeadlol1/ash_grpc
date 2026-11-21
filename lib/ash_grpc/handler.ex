@@ -115,6 +115,7 @@ defmodule AshGrpc.Handler do
       {:error, error} -> {:error, AshGrpc.Errors.to_rpc_error(error)}
     end
   rescue
+    error in GRPC.RPCError -> {:error, error}
     error -> {:error, AshGrpc.Errors.internal(error, __STACKTRACE__)}
   end
 
@@ -135,6 +136,7 @@ defmodule AshGrpc.Handler do
 
     then(with_result, fn {:error, error} -> AshGrpc.Errors.to_rpc_error(error) end)
   rescue
+    error in GRPC.RPCError -> error
     error -> AshGrpc.Errors.internal(error, __STACKTRACE__)
   end
 
