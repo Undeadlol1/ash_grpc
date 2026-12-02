@@ -55,7 +55,10 @@ defmodule AshGrpc.Authenticator do
   def fetch_opts(%GRPC.Server.Stream{}), do: :error
 
   defmodule Interceptor do
-    @moduledoc false
+    @moduledoc """
+    The gRPC interceptor that runs your authenticator before every call. The endpoint adds it
+    for you. Call it yourself only to test without a socket.
+    """
     @behaviour GRPC.Server.Interceptor
 
     @impl true
