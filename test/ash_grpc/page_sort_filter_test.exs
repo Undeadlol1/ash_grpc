@@ -191,6 +191,27 @@ defmodule AshGrpc.PageSortFilterTest do
       refute back.has_more
     end
 
+    test "keyset paging with no sort walks every record once and ends", %{
+      channel: channel,
+      owner: owner,
+      metadata: metadata
+    } do
+      shelve_five!(owner)
+
+      walk = fn walk, after_keyset, seen ->
+        response =
+          page!(channel, metadata, %V1.PageBooksRequest{limit: 1, after: after_keyset})
+
+        seen = seen ++ titles(response.result)
+
+        if response.has_more and length(seen) < 10,
+          do: walk.(walk, response.last_keyset, seen),
+          else: seen
+      end
+
+      assert Enum.sort(walk.(walk, nil, [])) == ["a", "b", "c", "d", "e"]
+    end
+
     test "a malformed keyset is INVALID_ARGUMENT", %{channel: channel, metadata: metadata} do
       result =
         Stub.page_books(channel, %V1.PageBooksRequest{limit: 2, after: "not a keyset"},
