@@ -584,9 +584,10 @@ defmodule AshGrpc.Handler do
        when page_type in [Ash.Page.Offset, Ash.Page.Keyset],
        do: {records, page_reply(spec, records, page.more?, page.count)}
 
-  # Ash returns a plain list when no limit applies, so the list is everything.
+  # Ash returns a plain list when no limit applies, so the list is everything:
+  # no next page, and its records carry no keyset Ash would accept.
   defp paged(spec, records, count?),
-    do: {records, page_reply(spec, records, false, if(count?, do: length(records)))}
+    do: {records, page_reply(spec, [], false, if(count?, do: length(records)))}
 
   defp page_reply(spec, records, more?, count) do
     Map.take(

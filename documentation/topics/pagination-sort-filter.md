@@ -93,7 +93,8 @@ message ListPostsResponse {
 
 `has_more` is always there. `count` is there when the request has `count`, and is
 set when the client sent `count: true`. `first_keyset` and `last_keyset` are
-there when the request has `after` or `before`.
+there when the request has `after` or `before`, and are set when the request
+sent a `limit` (or the action has a default one).
 
 - Offset paging: send `limit` and `offset`. Fetch the next page with
   `offset + limit` while `has_more` is true.

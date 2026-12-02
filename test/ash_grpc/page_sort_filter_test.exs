@@ -228,6 +228,20 @@ defmodule AshGrpc.PageSortFilterTest do
       assert Enum.sort(walk.(walk, nil, [])) == ["a", "b", "c", "d", "e"]
     end
 
+    test "a list with no limit is everything, so it carries no keysets", %{
+      channel: channel,
+      owner: owner,
+      metadata: metadata
+    } do
+      shelve_five!(owner)
+
+      assert {:ok, response} =
+               Stub.scroll_books(channel, %V1.ScrollBooksRequest{}, metadata: metadata)
+
+      assert {length(response.result), response.first_keyset, response.last_keyset} ==
+               {5, nil, nil}
+    end
+
     test "a malformed keyset is INVALID_ARGUMENT", %{channel: channel, metadata: metadata} do
       result =
         Stub.page_books(channel, %V1.PageBooksRequest{limit: 2, after: "not a keyset"},
