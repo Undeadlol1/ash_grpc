@@ -95,6 +95,10 @@ Without the package, `reflection: true` stops the build and says what to add.
 The endpoint serves the v1 and v1alpha reflection services and starts the
 reflection supervisor itself.
 
+`grpcurl` prints field names in snake_case (`inserted_at`), because the
+`.proto` gives each field that JSON name. Clients generated from the `.proto`
+use their language's own names (`insertedAt` in Dart).
+
 Reflection calls go through your authenticator like every other call, so send
 the same header:
 

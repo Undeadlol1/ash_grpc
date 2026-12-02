@@ -62,6 +62,11 @@ status == GRPC.Status.invalid_argument()
 Other languages decode the same message with their generated
 `google.rpc.BadRequest` type.
 
+`grpcurl` prints `google.rpc.BadRequest is not recognized` and the detail as
+base64 in `@value`, because it does not have that type. Read it with a client
+library, as in
+[Where the imports come from](generating-clients.md#where-the-imports-come-from).
+
 ## What is logged
 
 The client never sees the cause of an internal error: not the exception, not
