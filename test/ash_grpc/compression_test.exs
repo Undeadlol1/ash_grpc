@@ -7,6 +7,7 @@ defmodule AshGrpc.CompressionTest do
   alias AshGrpc.TestSupport.CompressedEndpoint.Blog.V1
   alias AshGrpc.TestSupport.CompressedEndpoint.Blog.V1.Posts.Stub
   alias AshGrpc.TestSupport.Endpoint
+  alias AshGrpc.TestSupport.GrpcWebClient
   alias GRPC.Compressor.Gzip
 
   defp create_then_list(endpoint, channel_opts) do
@@ -27,6 +28,31 @@ defmodule AshGrpc.CompressionTest do
 
     assert headers["grpc-encoding"] == "gzip"
     assert Enum.map(reply.result, & &1.title) == ["Squeezed"]
+  end
+
+  test "a gzip client that lists what it accepts with spaces, as Python does, is answered with gzip" do
+    start(CompressedEndpoint, [])
+    packed = :zlib.gzip(V1.ListPostsRequest.encode(%V1.ListPostsRequest{}))
+
+    headers =
+      signed_in("author#{System.unique_integer([:positive])}")
+      |> Map.merge(%{
+        "content-type" => "application/grpc+proto",
+        "te" => "trailers",
+        "grpc-encoding" => "gzip",
+        "grpc-accept-encoding" => "identity, deflate, gzip"
+      })
+
+    reply =
+      GrpcWebClient.call(
+        :ranch.get_port(inspect(CompressedEndpoint)),
+        "POST",
+        "/blog.v1.Posts/ListPosts",
+        headers,
+        <<1, byte_size(packed)::32, packed::binary>>
+      )
+
+    assert {reply.headers["grpc-encoding"], reply.trailers["grpc-status"]} == {"gzip", "0"}
   end
 
   test "an endpoint without compressors answers a client that accepts gzip uncompressed" do

@@ -263,7 +263,7 @@ defmodule AshGrpc.Endpoint do
               endpoint: __MODULE__,
               start_server: true,
               exception_log_filter: {AshGrpc.Handler, :log_exception?}
-            ] ++ opts
+            ] ++ AshGrpc.Endpoint.with_middlewares(opts)
           )
 
         if unquote(reflection?),
@@ -284,6 +284,18 @@ defmodule AshGrpc.Endpoint do
   def ensure_reflection!(false) do
     raise ArgumentError,
           "`reflection: true` needs the grpc_reflection package; add #{@reflection_hint} to your deps"
+  end
+
+  @doc false
+  def with_middlewares(opts) do
+    adapter_opts =
+      Keyword.put_new(
+        opts[:adapter_opts] || [],
+        :middlewares,
+        AshGrpc.AcceptEncoding.middlewares()
+      )
+
+    Keyword.put(opts, :adapter_opts, adapter_opts)
   end
 
   @doc false
