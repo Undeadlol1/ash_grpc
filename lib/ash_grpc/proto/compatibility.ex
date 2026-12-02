@@ -304,7 +304,9 @@ defmodule AshGrpc.Proto.Compatibility do
     case schema.messages[message].fields do
       %{^number => other} ->
         raise ArgumentError,
-              "message #{message} uses number #{number} for both `#{other.name}` and `#{field.name}`"
+              "message #{message} uses number #{number} for both `#{other.name}` and `#{field.name}`. " <>
+                "Two branches may each have added a field. In the file, give one of them " <>
+                "a number the message does not use yet."
 
       _ ->
         put_in(schema.messages[message].fields[number], field)

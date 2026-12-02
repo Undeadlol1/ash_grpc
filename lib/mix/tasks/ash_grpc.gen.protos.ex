@@ -133,8 +133,7 @@ defmodule Mix.Tasks.AshGrpc.Gen.Protos do
       Mix.raise(
         "Nothing written: these changes would break clients built from the committed files.\n" <>
           Enum.map_join(breaking, "\n", &("  - " <> &1)) <>
-          "\nRetire a field by removing it and adding its number to `reserved`. " <>
-          "Pass --allow-breaking to write anyway."
+          "\nPass --allow-breaking to write anyway."
       )
     end
   end

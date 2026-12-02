@@ -102,6 +102,16 @@ generated from the new file get a field called `headline`, so their code must
 change. `mix ash_grpc.gen.protos` therefore refuses and says only the name
 changed. If you mean it, run it again with `--allow-breaking`.
 
+`fields` pins the number in the resource's message only. Each request message
+that takes the field as an input has its own number for it. Pin it there too,
+in the rpc's `args`, or old clients that send the old field are ignored:
+
+```elixir
+rpc MyApp.Blog.Post, :create_post, :create, args: [:body, headline: 1]
+```
+
+`args` is then the whole list of inputs, so name the other ones as well.
+
 ## Deprecate
 
 ```elixir
