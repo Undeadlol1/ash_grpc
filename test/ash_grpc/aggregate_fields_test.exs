@@ -57,6 +57,19 @@ defmodule AshGrpc.AggregateFieldsTest do
       Map.new(tallies, &{&1.name, &1})
     end
 
+    test "a ci_string and an array of them are answered as their strings", %{
+      channel: channel,
+      metadata: metadata
+    } do
+      Ash.Seed.seed!(AshGrpc.TestSupport.Entry, %{code: "Hello", codes: ["A", "b"]})
+
+      assert {:ok, %{result: entries}} =
+               Stub.list_entries(channel, %V1.ListEntriesRequest{}, metadata: metadata)
+
+      entry = Enum.find(entries, &(&1.code == "Hello"))
+      assert {entry.code, entry.codes} == {"Hello", ["A", "b"]}
+    end
+
     test "count, sum, exists and list are loaded with the read", %{
       channel: channel,
       metadata: metadata
@@ -72,6 +85,26 @@ defmodule AshGrpc.AggregateFieldsTest do
       assert Enum.sort(full.labels) == ["a", "b"]
       assert {empty.entry_count, empty.entry_total, empty.has_entries} == {0, nil, false}
       assert empty.labels == []
+    end
+
+    test "a sum beyond int64 is OUT_OF_RANGE with a plain message, not an internal error", %{
+      channel: channel,
+      metadata: metadata
+    } do
+      on_exit(fn ->
+        Ash.DataLayer.Ets.stop(AshGrpc.TestSupport.Tally)
+        Ash.DataLayer.Ets.stop(AshGrpc.TestSupport.Entry)
+      end)
+
+      big = tally!(channel, metadata, "big")
+      entry!(channel, metadata, big, 9_000_000_000_000_000_000, "a")
+      entry!(channel, metadata, big, 9_000_000_000_000_000_000, "b")
+
+      assert {:error, %GRPC.RPCError{status: status, message: message}} =
+               Stub.list_tallies(channel, %V1.ListTalliesRequest{}, metadata: metadata)
+
+      assert status == GRPC.Status.out_of_range()
+      assert message == "A number in the answer does not fit in int64"
     end
 
     test "a create response carries the aggregates", %{channel: channel, metadata: metadata} do

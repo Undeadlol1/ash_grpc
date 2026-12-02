@@ -16,6 +16,22 @@ defmodule AshGrpc.TypesTest do
     assert Types.encode(:bool, false) == false
   end
 
+  test "an integer outside its protobuf type is OUT_OF_RANGE" do
+    assert Types.encode(:int64, 9_223_372_036_854_775_807) == 9_223_372_036_854_775_807
+    assert Types.encode(:uint32, 4_294_967_295) == 4_294_967_295
+
+    for {kind, value} <- [
+          int64: 9_223_372_036_854_775_808,
+          int64: -9_223_372_036_854_775_809,
+          uint32: -1,
+          uint32: 4_294_967_296
+        ] do
+      error = assert_raise Types.OutOfRange, fn -> Types.encode(kind, value) end
+      assert error.message == "A number in the answer does not fit in #{kind}"
+      assert AshGrpc.Errors.to_rpc_error(error).status == GRPC.Status.out_of_range()
+    end
+  end
+
   test "a double encodes an integer as a float" do
     assert Types.encode(:double, 3) === 3.0
     assert Types.encode(:double, 2.5) === 2.5
@@ -46,6 +62,21 @@ defmodule AshGrpc.TypesTest do
     {:ok, decoded} = Types.decode(:timestamp, Types.encode(:timestamp, instant))
 
     assert DateTime.compare(decoded, instant) == :eq
+  end
+
+  test "a Struct holding NaN or infinity does not decode, however deep" do
+    for number <- [:nan, :infinity, :negative_infinity] do
+      value = %Google.Protobuf.Value{kind: {:number_value, number}}
+
+      nested = %Google.Protobuf.Value{
+        kind: {:list_value, %Google.Protobuf.ListValue{values: [value]}}
+      }
+
+      for field <- [value, nested] do
+        assert Types.decode(:struct, %Google.Protobuf.Struct{fields: %{"n" => field}}) ==
+                 {:error, "has a number that is NaN or infinite, which a Struct cannot hold"}
+      end
+    end
   end
 
   test "a timestamp outside the date range does not decode" do

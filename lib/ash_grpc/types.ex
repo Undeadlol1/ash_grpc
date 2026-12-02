@@ -27,7 +27,8 @@ defmodule AshGrpc.Types do
   `<PREFIX>_UNSPECIFIED = 0` and then one value per Ash value, numbered from 1
   in the order of `values/0`.
   A map is JSON on the wire: atoms become strings, and every number is a
-  `double`, so integers above 2^53 lose precision.
+  `double`, so integers above 2^53 lose precision. A request Struct holding NaN
+  or infinity (which JSON cannot write) is `INVALID_ARGUMENT`.
 
   Every other type is rejected at compile time, with the reason.
   """
@@ -70,6 +71,16 @@ defmodule AshGrpc.Types do
     Ash.Type.Range => "is a range, which has no protobuf shape",
     Ash.Type.Struct => "is a struct without `fields` constraints or an embedded `instance_of`",
     Ash.Type.Keyword => "is a keyword list without `fields` constraints"
+  }
+
+  defmodule OutOfRange do
+    @moduledoc false
+    defexception [:message]
+  end
+
+  @int_ranges %{
+    int64: -9_223_372_036_854_775_808..9_223_372_036_854_775_807,
+    uint32: 0..4_294_967_295
   }
 
   @strings [:string, :atom, :date, :time, :naive_datetime, :duration, :decimal, :base64]
@@ -502,8 +513,18 @@ defmodule AshGrpc.Types do
   def encode(:struct, value) when is_map(value),
     do: value |> Jason.encode!() |> Jason.decode!() |> to_struct()
 
+  def encode(:string, %Ash.CiString{} = value), do: to_string(value)
   def encode(:atom, value) when is_atom(value), do: Atom.to_string(value)
   def encode(:double, value) when is_integer(value), do: value * 1.0
+
+  def encode(kind, value) when is_integer(value) and is_map_key(@int_ranges, kind) do
+    if value in @int_ranges[kind] do
+      value
+    else
+      raise __MODULE__.OutOfRange, message: "A number in the answer does not fit in #{kind}"
+    end
+  end
+
   def encode(_kind, value), do: value
 
   @doc "A protobuf value as Ash input, or why it is malformed; Ash casts the rest."
@@ -518,8 +539,11 @@ defmodule AshGrpc.Types do
 
   def decode(:timestamp, %Timestamp{}), do: {:error, "has nanos out of range"}
 
-  def decode(:struct, %Struct{fields: fields}),
-    do: {:ok, Map.new(fields, fn {key, value} -> {key, from_value(value)} end)}
+  def decode(:struct, %Struct{} = struct) do
+    {:ok, from_struct(struct)}
+  catch
+    :not_finite -> {:error, "has a number that is NaN or infinite, which a Struct cannot hold"}
+  end
 
   def decode(_kind, value), do: {:ok, value}
 
@@ -540,9 +564,15 @@ defmodule AshGrpc.Types do
 
   defp to_value(value) when is_map(value), do: %Value{kind: {:struct_value, to_struct(value)}}
 
-  defp from_value(%Value{kind: {:struct_value, struct}}), do: elem(decode(:struct, struct), 1)
+  defp from_struct(%Struct{fields: fields}),
+    do: Map.new(fields, fn {key, value} -> {key, from_value(value)} end)
+
+  defp from_value(%Value{kind: {:struct_value, struct}}), do: from_struct(struct)
 
   defp from_value(%Value{kind: {:list_value, list}}), do: Enum.map(list.values, &from_value/1)
+
+  defp from_value(%Value{kind: {:number_value, number}}) when is_atom(number),
+    do: throw(:not_finite)
 
   defp from_value(%Value{kind: {:number_value, number}}), do: whole_or_float(number)
 

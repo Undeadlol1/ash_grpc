@@ -31,6 +31,9 @@ defmodule AshGrpc.Errors do
   def to_rpc_error({:too_many_subscriptions, limit}),
     do: rpc_error(:resource_exhausted, "More than #{limit} subscriptions are open")
 
+  def to_rpc_error(%AshGrpc.Types.OutOfRange{message: message}),
+    do: rpc_error(:out_of_range, message)
+
   def to_rpc_error(error) do
     case Ash.Error.to_error_class(error) do
       %Ash.Error.Forbidden{} ->
@@ -81,7 +84,7 @@ defmodule AshGrpc.Errors do
           for {error, field} <- found,
               do: %BadRequest.FieldViolation{
                 field: field,
-                description: Exception.message(%{error | bread_crumbs: []})
+                description: description(error)
               }
 
         bad_request = %Google.Protobuf.Any{
@@ -107,6 +110,13 @@ defmodule AshGrpc.Errors do
           details: [bad_request | error_infos]
         )
     end
+  end
+
+  # Ash's InvalidArgument message ends with the inspected value, a stray `nil` when it has none.
+  defp description(error) do
+    error
+    |> then(&Exception.message(%{&1 | bread_crumbs: []}))
+    |> String.replace_suffix("\n\nnil\n", "")
   end
 
   defp code(%module{}), do: module |> Module.split() |> List.last() |> Macro.underscore()

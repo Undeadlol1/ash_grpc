@@ -115,6 +115,7 @@ defmodule AshGrpc.Handler do
       {:error, error} -> {:error, AshGrpc.Errors.to_rpc_error(error)}
     end
   rescue
+    error in Types.OutOfRange -> {:error, AshGrpc.Errors.to_rpc_error(error)}
     error -> {:error, AshGrpc.Errors.internal(error, __STACKTRACE__)}
   end
 
@@ -135,6 +136,7 @@ defmodule AshGrpc.Handler do
 
     then(with_result, fn {:error, error} -> AshGrpc.Errors.to_rpc_error(error) end)
   rescue
+    error in Types.OutOfRange -> AshGrpc.Errors.to_rpc_error(error)
     error -> AshGrpc.Errors.internal(error, __STACKTRACE__)
   end
 
@@ -404,8 +406,14 @@ defmodule AshGrpc.Handler do
       [strategy: [:atomic, :atomic_batches, :stream]] ++ opts ++ @bulk_options ++ deadline(stream)
 
     case spec.action_type do
-      :update -> query |> Ash.bulk_update(spec.action, input, options) |> bulk_records([])
-      :destroy -> query |> Ash.bulk_destroy(spec.action, input, options) |> bulk_records([])
+      :update ->
+        query |> Ash.bulk_update(spec.action, input, options) |> bulk_records([])
+
+      :destroy ->
+        # The atomic strategies can only load after the destroy, which loses aggregates.
+        loaded = if spec.loads == [], do: [], else: [strategy: [:stream], load: spec.loads]
+
+        query |> Ash.bulk_destroy(spec.action, input, loaded ++ options) |> bulk_records([])
     end
   end
 
@@ -497,7 +505,7 @@ defmodule AshGrpc.Handler do
 
       case applied.errors -- query.errors do
         [] -> {:ok, applied}
-        [error | _] -> {:error, invalid_argument(%{name: name}, Exception.message(error))}
+        [error | _] -> {:error, invalid_argument(%{name: name}, read_error(error))}
       end
     else
       field ->
@@ -507,6 +515,12 @@ defmodule AshGrpc.Handler do
   end
 
   defp read_input(_spec, query, _read, _name, _apply), do: {:ok, query}
+
+  # Ash's own text for an unknown predicate names the resource module.
+  defp read_error(%Ash.Error.Query.NoSuchFilterPredicate{key: key}),
+    do: "#{inspect(key)} is not a field or operator this filter knows"
+
+  defp read_error(error), do: Exception.message(error)
 
   defp unsent_field(spec, :sort, sort) do
     sort

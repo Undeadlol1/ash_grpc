@@ -84,6 +84,33 @@ defmodule AshGrpc.ResourceTest do
     end
   end
 
+  test "a field number above protobuf's maximum does not compile" do
+    assert_raise DslError, ~r/between 1 and 536870911.*not for \[:title\]/, fn ->
+      compile_resource(
+        ~s(grpc do\n proto_message "Big"\n fields id: 1, title: 536_870_912\n end\n) <>
+          @attributes
+      )
+    end
+  end
+
+  test "a field number in protobuf's reserved range 19000..19999 does not compile" do
+    for number <- [19_000, 19_999] do
+      assert_raise DslError, ~r/not in 19000\.\.19999.*not for \[:title\]/, fn ->
+        compile_resource(
+          ~s(grpc do\n proto_message "Hole"\n fields id: 1, title: #{number}\n end\n) <>
+            @attributes
+        )
+      end
+    end
+  end
+
+  test "the highest allowed field number compiles" do
+    compile_resource(
+      ~s(grpc do\n proto_message "Top"\n fields id: 1, title: 536_870_911\n end\n) <>
+        @attributes
+    )
+  end
+
   test "an unknown field does not compile" do
     assert_raise DslError,
                  ~r/names :subtitle, which is not an attribute, calculation, aggregate or relationship/,
