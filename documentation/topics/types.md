@@ -107,11 +107,11 @@ An empty inner list is kept; an empty outer list is "not sent", as above.
 
 ## Nested messages
 
-An embedded resource is a message from its own `grpc` block, like any
-resource: `proto_message`, field numbers, `reserved` and `deprecated` work the
-same. Without `fields` it sends its public attributes; it may not list
-calculations, which are not loaded inside another record. One without
-`AshGrpc.Resource` is rejected.
+An embedded resource needs `extensions: [AshGrpc.Resource]`. It is then a
+message like any resource, and its `grpc` block is optional: `proto_message`,
+field numbers, `reserved` and `deprecated` work the same. Without `fields` it
+sends its public attributes; it may not list calculations, which are not
+loaded inside another record. One without `AshGrpc.Resource` is rejected.
 
 A map, keyword or struct with `fields` constraints is a message whose field
 numbers follow the order of `fields`: 1, 2, 3. Reordering, inserting or
@@ -190,7 +190,7 @@ Any other type stops the build, with an error naming the field, its type and
 the reason: `:term`, `:function`, `:module`, `:vector` (use
 `{:array, :float}`), `:file`, `:range`, a union with an array member or an unmappable one, a `:struct` or
 `:keyword` without `fields` constraints, arrays with
-`nil_items?: true`, and embedded resources without a `grpc` block.
+`nil_items?: true`, and embedded resources without `AshGrpc.Resource`.
 
 For a resource field the build stops when the resource compiles. For an rpc
 argument it stops when the endpoint compiles. `AshGrpc.Types.kind/1` tells

@@ -4,7 +4,7 @@ defmodule AshGrpc.Schema do
   resource messages, nested messages, request and response messages, and
   services.
 
-  An embedded resource becomes a message from its own `grpc` block. A map,
+  An embedded resource with `AshGrpc.Resource` becomes a message. A map,
   keyword or struct with `fields` constraints becomes a message numbered in
   declaration order, named after its `NewType` (a typed struct) or else
   `<Parent><FieldName>`, where the parent of an accepted attribute in a request
