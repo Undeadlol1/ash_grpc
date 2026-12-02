@@ -81,6 +81,10 @@ default 60 second proxy timeouts cut it. Raise the read and send timeouts on
 both locations to the longest stream you accept (`1h` above), and have clients
 reconnect when a stream ends.
 
+One connection carries at most 100 streams at once. A client that opens more
+subscriptions than that on one connection has the rest wait, so it needs a
+second connection.
+
 Every open subscription re-reads its whole list on each write to its
 resource, so cap them with the endpoint's `max_subscriptions` option (default
 `1000` per node; one more is answered `RESOURCE_EXHAUSTED`). Set it to what
@@ -116,3 +120,7 @@ with less typing.
 If the proxy points at one of two app containers during a release, flip the
 gRPC upstream together with the HTTP one, and read both back before reloading.
 Streams open on the old container end when it stops, so clients reconnect.
+
+When the app stops, it takes no new calls and gives the calls in flight 5
+seconds to finish. One that takes longer, and every open stream, ends with
+`UNAVAILABLE`.

@@ -76,6 +76,22 @@ that asks for gzip answers `UNIMPLEMENTED`.
 `compressors` takes any module that implements `GRPC.Compressor`. The health
 service does not take part: a probe never asks for compression.
 
+A known limit of the `grpc` package (1.1.0): a gzip call is refused with
+`INTERNAL` when the client lists the encodings it accepts with spaces
+(`grpc-accept-encoding: identity, deflate, gzip`). Python, C++ and Ruby clients
+do. Leave compression off in those clients until the package is fixed. Node
+and Elixir clients are not affected.
+
+## Message size
+
+A request larger than 4 MB is answered `RESOURCE_EXHAUSTED`. Raise the limit,
+in bytes, where the endpoint starts:
+
+    {MyAppWeb.GrpcEndpoint, port: 50051, max_body_size: 40_000_000}
+
+Responses have no limit on the server, but most clients refuse a response over
+4 MB unless told otherwise. Page a large list instead of raising that.
+
 ## Server reflection
 
 Reflection lets `grpcurl` and Postman list and call your services without a
