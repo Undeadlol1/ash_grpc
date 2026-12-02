@@ -133,16 +133,36 @@ defmodule AshGrpc.Request do
   defp numbered(name), do: {name, nil}
 
   defp derived(resource, action, primary_key, build) do
+    accepted = if action.type in [:create, :update, :destroy], do: action.accept || [], else: []
+    {public, private} = Enum.split_with(accepted, &Info.attribute(resource, &1).public?)
+
     names =
       Enum.uniq(
         if(action.type in [:update, :destroy], do: primary_key, else: []) ++
-          if(action.type in [:create, :update, :destroy],
-            do: Enum.filter(action.accept || [], &Info.attribute(resource, &1).public?),
-            else: []
-          ) ++
-          for(argument <- action.arguments, argument.public?, do: argument.name)
+          public ++ for(argument <- action.arguments, argument.public?, do: argument.name)
       )
 
+    with :ok <- no_required_private(resource, action, primary_key, private -- names) do
+      derived(names, resource, action, primary_key, build)
+    end
+  end
+
+  # A private attribute is left out of the request, so a create that requires one could never succeed.
+  defp no_required_private(resource, %{type: :create} = action, primary_key, private) do
+    case Enum.find(private, &required?(resource, action, primary_key, &1)) do
+      nil ->
+        :ok
+
+      name ->
+        {:error,
+         "the action requires the private attribute #{inspect(name)}, which is left out of " <>
+           "the request. Make it public, or list the inputs in `args:`."}
+    end
+  end
+
+  defp no_required_private(_resource, _action, _primary_key, _private), do: :ok
+
+  defp derived(names, resource, action, primary_key, build) do
     names
     |> Enum.reduce_while({:ok, []}, fn name, {:ok, acc} ->
       case build.({name, nil}) do

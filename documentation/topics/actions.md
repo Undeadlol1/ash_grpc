@@ -71,8 +71,7 @@ argument as `INVALID_ARGUMENT` naming it.
 
 ### Setting a value to nil
 
-An unset field means "not sent", never nil, and so does an empty string on an
-update (Ash would turn it into nil). To let a client set a value to
+An unset field means "not sent", never nil. To let a client set a value to
 nil, use `clear_fields`. It is on by default for an rpc on an update action:
 
 ```elixir

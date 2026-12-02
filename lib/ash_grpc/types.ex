@@ -73,6 +73,11 @@ defmodule AshGrpc.Types do
     Ash.Type.Keyword => "is a keyword list without `fields` constraints"
   }
 
+  defmodule OutOfRange do
+    @moduledoc false
+    defexception [:message]
+  end
+
   @int_ranges %{
     int64: -9_223_372_036_854_775_808..9_223_372_036_854_775_807,
     uint32: 0..4_294_967_295
@@ -516,9 +521,7 @@ defmodule AshGrpc.Types do
     if value in @int_ranges[kind] do
       value
     else
-      raise GRPC.RPCError,
-        status: :out_of_range,
-        message: "A number in the answer does not fit in #{kind}"
+      raise __MODULE__.OutOfRange, message: "A number in the answer does not fit in #{kind}"
     end
   end
 

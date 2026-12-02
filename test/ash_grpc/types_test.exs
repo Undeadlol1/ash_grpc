@@ -26,9 +26,9 @@ defmodule AshGrpc.TypesTest do
           uint32: -1,
           uint32: 4_294_967_296
         ] do
-      error = assert_raise GRPC.RPCError, fn -> Types.encode(kind, value) end
-      assert error.status == GRPC.Status.out_of_range()
+      error = assert_raise Types.OutOfRange, fn -> Types.encode(kind, value) end
       assert error.message == "A number in the answer does not fit in #{kind}"
+      assert AshGrpc.Errors.to_rpc_error(error).status == GRPC.Status.out_of_range()
     end
   end
 

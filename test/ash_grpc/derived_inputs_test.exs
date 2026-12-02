@@ -85,6 +85,16 @@ defmodule AshGrpc.DerivedInputsTest do
     assert request(domain, "MakeDocRequest").fields == [title: 1]
   end
 
+  test "GIVEN a create that requires a private attribute WHEN built THEN the build stops and names it" do
+    attributes = @attributes <> "\nattribute :owner_id, :string, allow_nil?: false"
+
+    assert_raise DslError, ~r/requires the private attribute :owner_id/, fn ->
+      "rpc INLINE, :make_doc, :make"
+      |> domain("create :make do\n accept [:title, :owner_id]\n end", attributes: attributes)
+      |> request("MakeDocRequest")
+    end
+  end
+
   test "GIVEN an update rpc without args WHEN built THEN the primary key comes first, then accepted attributes, then arguments" do
     domain =
       domain(
