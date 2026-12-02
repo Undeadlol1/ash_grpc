@@ -106,7 +106,7 @@ defmodule AshGrpc.Handler do
          {opts, _deadline} = ash_opts(auth_opts, stream),
          {:ok, decoded} <- input(spec, request),
          {:ok, result} <- run(spec, decoded, opts, stream),
-         {result, page} = paged(spec, result),
+         {result, page} = paged(spec, result, decoded.read[:count]),
          {:ok, result} <- found(spec, result),
          {:ok, result} <- load(spec, result, opts, stream),
          {:ok, encoded} <- encode(spec, result) do
@@ -578,13 +578,15 @@ defmodule AshGrpc.Handler do
     )
   end
 
-  defp paged(%{paged?: false}, result), do: {result, %{}}
+  defp paged(%{paged?: false}, result, _count?), do: {result, %{}}
 
-  defp paged(spec, %page_type{results: records} = page)
+  defp paged(spec, %page_type{results: records} = page, _count?)
        when page_type in [Ash.Page.Offset, Ash.Page.Keyset],
        do: {records, page_reply(spec, records, page.more?, page.count)}
 
-  defp paged(spec, records), do: {records, page_reply(spec, records, false, nil)}
+  # Ash returns a plain list when no limit applies, so the list is everything.
+  defp paged(spec, records, count?),
+    do: {records, page_reply(spec, records, false, if(count?, do: length(records)))}
 
   defp page_reply(spec, records, more?, count) do
     Map.take(

@@ -29,6 +29,10 @@ defmodule AshGrpc.TestSupport.Book do
                  max_page_size: 3
     end
 
+    read :counted do
+      pagination offset?: true, countable: true, required?: false
+    end
+
     read :keyset_only do
       pagination keyset?: true, required?: false
     end
@@ -75,6 +79,11 @@ defmodule AshGrpc.TestSupport.Shelf do
         page: [limit: 1, offset: 2, after: 3, before: 4, count: 5],
         sort: 6,
         filter: 7
+
+      rpc Book, :count_books, :counted,
+        page: [limit: 1, offset: 2, count: 3],
+        sort: false,
+        filter: false
 
       rpc Book, :scroll_books, :keyset_only,
         page: [limit: 1, after: 2, before: 3],

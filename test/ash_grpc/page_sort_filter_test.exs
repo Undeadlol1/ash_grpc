@@ -166,6 +166,22 @@ defmodule AshGrpc.PageSortFilterTest do
       assert {counted.count, uncounted.count} == {5, nil}
     end
 
+    test "count: true with no limit and no default limit still answers the count", %{
+      channel: channel,
+      owner: owner,
+      metadata: metadata
+    } do
+      shelve_five!(owner)
+
+      request = %V1.CountBooksRequest{count: true}
+      assert {:ok, response} = Stub.count_books(channel, request, metadata: metadata)
+
+      assert {length(response.result), response.count} == {5, 5}
+
+      assert {:ok, plain} = Stub.count_books(channel, %V1.CountBooksRequest{}, metadata: metadata)
+      assert {length(plain.result), plain.count} == {5, nil}
+    end
+
     test "keyset pages forward and back", %{channel: channel, owner: owner, metadata: metadata} do
       shelve_five!(owner)
 
