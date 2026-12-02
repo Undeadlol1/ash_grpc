@@ -98,12 +98,18 @@ gRPC-Web, which is ordinary HTTP, keeps working.
 Turn the health service on (`health: true`, see [Health checks](endpoint-options.md#health-checks)) so
 a probe can ask the listener itself. From a container with `curl` and HTTP/2:
 
-    curl -fsS --http2-prior-knowledge -X POST \
-      -H 'content-type: application/grpc' --data-binary '' \
-      http://localhost:50051/grpc.health.v1.Health/Check
+    printf '\0\0\0\0\0' | curl -sS --http2-prior-knowledge -X POST \
+      -H 'content-type: application/grpc' -H 'te: trailers' --data-binary @- \
+      -D - -o /dev/null http://localhost:50051/grpc.health.v1.Health/Check \
+      | grep -qi '^grpc-status: 0'
 
-`-f` fails on the HTTP status only: a `404` means the health service is off or
-the listener is not this endpoint; a gRPC-level error still answers `200`.
+The five zero bytes are an empty request message. Without a message the
+server answers HTTP `200` with `grpc-status: 12`, so a probe that checks only
+the HTTP status passes without asking the health service anything. The command
+above exits `0` only when the trailer says `grpc-status: 0`. Any other status,
+a `404` (health is off, or the listener is not this endpoint) or no answer
+makes it exit non-zero. `grpc_health_probe` or `grpcurl` do the same check
+with less typing.
 
 ## Zero-downtime releases
 
