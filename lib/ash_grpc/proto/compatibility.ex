@@ -91,8 +91,8 @@ defmodule AshGrpc.Proto.Compatibility do
           {:ok, new_field} ->
             [
               "message #{name}: field #{number} changed from `#{describe_changed(old_field)}` " <>
-                "to `#{describe_changed(new_field)}`. Give the new meaning a new number and " <>
-                "add `reserved #{number}` to #{name}."
+                "to `#{describe_changed(new_field)}`. " <>
+                advice(old_field, new_field, name, number)
             ]
 
           :error ->
@@ -118,6 +118,15 @@ defmodule AshGrpc.Proto.Compatibility do
       end
 
     fields ++ reserved
+  end
+
+  defp advice(old, new, name, number) do
+    if %{old | name: new.name} == new do
+      "Only the name changed: the wire stays the same, but generated client code " <>
+        "gets a new field name. If you mean to rename it, pass `--allow-breaking`."
+    else
+      "Give the new meaning a new number and add `reserved #{number}` to #{name}."
+    end
   end
 
   defp describe(%{label: label, type: type, name: name}) do
