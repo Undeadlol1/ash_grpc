@@ -1,24 +1,34 @@
 # Getting started
 
 This guide takes a blog from nothing to a gRPC call that is answered. It
-assumes an Ash resource and a domain already exist.
+assumes a working Ash app: a domain listed in `config :my_app, ash_domains:`
+(see [Ash's get started guide](https://hexdocs.pm/ash/get-started.html)). To
+call the endpoint from Elixir you also need `{:gun, "~> 2.4"}`, see
+[Testing](../topics/testing.md).
 
 ## Install
 
 With [Igniter](https://hexdocs.pm/igniter), one command does the install and
-steps 3 and 4 below (it creates an authenticator that refuses every call, and
-the endpoint, started on port 50051):
+steps 3 and 4 below and the formatter line (it creates an authenticator that
+refuses every call, and the endpoint, started on port 50051):
 
 ```sh
-mix igniter.install ash_grpc@github:Undeadlol1/ash_grpc
+mix igniter.install ash_grpc
 ```
 
 Or by hand:
 
 ```elixir
 def deps do
-  [{:ash_grpc, github: "Undeadlol1/ash_grpc"}]
+  [{:ash_grpc, "~> 0.1.0"}]
 end
+```
+
+Add `:ash_grpc` to `import_deps` in `.formatter.exs`, so `mix format` keeps
+the `grpc` blocks without parentheses:
+
+```elixir
+import_deps: [:ash, :ash_grpc]
 ```
 
 If your resources use policies, Ash needs a SAT solver such as

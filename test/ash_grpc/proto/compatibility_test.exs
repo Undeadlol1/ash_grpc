@@ -36,7 +36,18 @@ defmodule AshGrpc.Proto.CompatibilityTest do
   describe "breaking changes" do
     test "a field number that now has another name" do
       new = String.replace(@base, "title = 2", "headline = 2")
-      assert ["message Post: field 2 changed from `optional string title` to" <> _] = check(new)
+      assert [change] = check(new)
+
+      assert change =~
+               "field 2 changed from `optional string title` to `optional string headline`"
+    end
+
+    test "a rename alone does not ask for a new number" do
+      new = String.replace(@base, "title = 2", "headline = 2")
+      assert [change] = check(new)
+      assert change =~ "Only the name changed"
+      assert change =~ "--allow-breaking"
+      refute change =~ "new number"
     end
 
     test "a field number that now has another type" do

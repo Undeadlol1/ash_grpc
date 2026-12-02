@@ -123,17 +123,74 @@ defmodule AshGrpc.Endpoint do
     domains
   end
 
+  @options [
+    :domains,
+    :authenticator,
+    :interceptors,
+    :response_meta,
+    :cors,
+    :reflection,
+    :health,
+    :compressors,
+    :max_subscriptions
+  ]
+
+  # A value written as an expression (`Mix.env() == :dev`) is worked out here.
+  defp option!(opts, key, default, {valid?, expected}, caller) do
+    value =
+      case Keyword.get(opts, key, default) do
+        expression when is_tuple(expression) ->
+          elem(Code.eval_quoted(expression, [], caller), 0)
+
+        value ->
+          value
+      end
+
+    if valid?.(value) do
+      value
+    else
+      raise ArgumentError, "`#{key}:` must be #{expected}, got: #{Macro.to_string(value)}"
+    end
+  end
+
+  defp compressors?(compressors, caller) do
+    is_list(compressors) and
+      Enum.all?(compressors, fn compressor ->
+        module = Macro.expand(compressor, caller)
+        is_atom(module) and match?({:module, _}, Code.ensure_compiled(module))
+      end)
+  end
+
   @doc false
   defmacro __using__(opts) do
+    opts = Keyword.validate!(opts, @options)
     domains = opts |> Keyword.fetch!(:domains) |> domains_at_compile_time(__CALLER__)
     authenticator = opts |> Keyword.fetch!(:authenticator) |> Macro.expand(__CALLER__)
     interceptors = Keyword.get(opts, :interceptors, [])
-    response_meta? = Keyword.get(opts, :response_meta, false)
     cors = Keyword.get(opts, :cors)
-    reflection? = Keyword.get(opts, :reflection, false)
-    health? = Keyword.get(opts, :health, false)
-    compressors = Keyword.get(opts, :compressors, [])
-    max_subscriptions = Keyword.get(opts, :max_subscriptions, 1_000)
+    true_or_false = {&is_boolean/1, "true or false"}
+    response_meta? = option!(opts, :response_meta, false, true_or_false, __CALLER__)
+    reflection? = option!(opts, :reflection, false, true_or_false, __CALLER__)
+    health? = option!(opts, :health, false, true_or_false, __CALLER__)
+
+    compressors =
+      option!(
+        opts,
+        :compressors,
+        [],
+        {&compressors?(&1, __CALLER__), "a list of `GRPC.Compressor` modules"},
+        __CALLER__
+      )
+
+    max_subscriptions =
+      option!(
+        opts,
+        :max_subscriptions,
+        1_000,
+        {&(is_integer(&1) and &1 > 0), "a positive integer"},
+        __CALLER__
+      )
+
     if reflection?, do: ensure_reflection!()
     committed = committed_files(domains, Application.get_env(:ash_grpc, :proto_output))
 
@@ -195,18 +252,23 @@ defmodule AshGrpc.Endpoint do
 
       @doc "A child spec running this endpoint under `GRPC.Server.Supervisor`."
       def child_spec(opts) do
+        if !is_integer(opts[:port]) do
+          raise ArgumentError,
+                "#{inspect(__MODULE__)} needs `port:` as an integer, got: #{inspect(opts[:port])}"
+        end
+
         server =
           GRPC.Server.Supervisor.child_spec(
             [
               endpoint: __MODULE__,
               start_server: true,
               exception_log_filter: {AshGrpc.Handler, :log_exception?}
-            ] ++ opts
+            ] ++ AshGrpc.Endpoint.with_middlewares(opts)
           )
 
         if unquote(reflection?),
           do: AshGrpc.Endpoint.with_reflection(__MODULE__, server),
-          else: server
+          else: %{server | id: __MODULE__}
       end
     end
   end
@@ -225,15 +287,34 @@ defmodule AshGrpc.Endpoint do
   end
 
   @doc false
-  def with_reflection(endpoint, server_spec) do
-    reflection =
-      if Process.whereis(GrpcReflection.Supervisor), do: [], else: [GrpcReflection]
+  def with_middlewares(opts) do
+    adapter_opts =
+      Keyword.put_new(
+        opts[:adapter_opts] || [],
+        :middlewares,
+        AshGrpc.AcceptEncoding.middlewares()
+      )
 
+    Keyword.put(opts, :adapter_opts, adapter_opts)
+  end
+
+  @doc false
+  def with_reflection(endpoint, server_spec) do
     %{
       id: endpoint,
       type: :supervisor,
-      start: {Supervisor, :start_link, [reflection ++ [server_spec], [strategy: :one_for_one]]}
+      start: {__MODULE__, :start_with_reflection, [server_spec]}
     }
+  end
+
+  # Looked up when this endpoint starts, so the second endpoint of an app sees
+  # the reflection supervisor the first one started.
+  @doc false
+  def start_with_reflection(server_spec) do
+    reflection =
+      if Process.whereis(GrpcReflection.Supervisor), do: [], else: [GrpcReflection]
+
+    Supervisor.start_link(reflection ++ [server_spec], strategy: :one_for_one)
   end
 
   defp reflection_servers(base, services) do

@@ -35,7 +35,7 @@ if Code.ensure_loaded?(Igniter) do
       |> Igniter.add_notice("""
       AshGrpc is installed. Next:
 
-        1. Add `extensions: [AshGrpc.Resource]` and a `grpc do fields ... end` block to a resource.
+        1. Add `extensions: [AshGrpc.Resource]` to a resource. Every public field is sent; a `grpc do ... end` block is only needed to hide or pick fields.
         2. Add `extensions: [AshGrpc.Domain]` and a `grpc do ... end` block with a service and rpcs to its domain, and list the domain in `domains: []` of #{inspect(endpoint)}.
         3. Return an actor from #{inspect(authenticator)}.authenticate/1.
         4. Run `mix ash_grpc.gen.protos` to write the .proto files to priv/protos.

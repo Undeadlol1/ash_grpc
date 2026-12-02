@@ -81,6 +81,10 @@ default 60 second proxy timeouts cut it. Raise the read and send timeouts on
 both locations to the longest stream you accept (`1h` above), and have clients
 reconnect when a stream ends.
 
+One connection carries at most 100 streams at once. A client that opens more
+subscriptions than that on one connection has the rest wait, so it needs a
+second connection.
+
 Every open subscription re-reads its whole list on each write to its
 resource, so cap them with the endpoint's `max_subscriptions` option (default
 `1000` per node; one more is answered `RESOURCE_EXHAUSTED`). Set it to what
@@ -98,15 +102,25 @@ gRPC-Web, which is ordinary HTTP, keeps working.
 Turn the health service on (`health: true`, see [Health checks](endpoint-options.md#health-checks)) so
 a probe can ask the listener itself. From a container with `curl` and HTTP/2:
 
-    curl -fsS --http2-prior-knowledge -X POST \
-      -H 'content-type: application/grpc' --data-binary '' \
-      http://localhost:50051/grpc.health.v1.Health/Check
+    printf '\0\0\0\0\0' | curl -sS --http2-prior-knowledge -X POST \
+      -H 'content-type: application/grpc' -H 'te: trailers' --data-binary @- \
+      -D - -o /dev/null http://localhost:50051/grpc.health.v1.Health/Check \
+      | grep -qi '^grpc-status: 0'
 
-`-f` fails on the HTTP status only: a `404` means the health service is off or
-the listener is not this endpoint; a gRPC-level error still answers `200`.
+The five zero bytes are an empty request message. Without a message the
+server answers HTTP `200` with `grpc-status: 12`, so a probe that checks only
+the HTTP status passes without asking the health service anything. The command
+above exits `0` only when the trailer says `grpc-status: 0`. Any other status,
+a `404` (health is off, or the listener is not this endpoint) or no answer
+makes it exit non-zero. `grpc_health_probe` or `grpcurl` do the same check
+with less typing.
 
 ## Zero-downtime releases
 
 If the proxy points at one of two app containers during a release, flip the
 gRPC upstream together with the HTTP one, and read both back before reloading.
 Streams open on the old container end when it stops, so clients reconnect.
+
+When the app stops, it takes no new calls and gives the calls in flight 5
+seconds to finish. One that takes longer, and every open stream, ends with
+`UNAVAILABLE`.

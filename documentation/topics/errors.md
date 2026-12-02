@@ -13,7 +13,7 @@ message and, for invalid input, details.
 | Ash invalid input | `INVALID_ARGUMENT` | `Invalid request`, with field violations |
 | Ash forbidden | `PERMISSION_DENIED` | `Forbidden` |
 | record not found | `NOT_FOUND` | `Not found` |
-| client deadline passed | `DEADLINE_EXCEEDED` | `Deadline exceeded` |
+| client deadline passed | `DEADLINE_EXCEEDED` | `Deadline exceeded` or `Deadline expired` |
 | anything else | `INTERNAL` | `Internal error` |
 
 Details:
@@ -61,6 +61,11 @@ status == GRPC.Status.invalid_argument()
 
 Other languages decode the same message with their generated
 `google.rpc.BadRequest` type.
+
+`grpcurl` prints `google.rpc.BadRequest is not recognized` and the detail as
+base64 in `@value`, because it does not have that type. Read it with a client
+library, as in
+[Where the imports come from](generating-clients.md#where-the-imports-come-from).
 
 ## What is logged
 

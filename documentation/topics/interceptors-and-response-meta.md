@@ -22,11 +22,16 @@ defmodule MyAppWeb.GrpcEcho do
 
   @impl true
   def call(request, stream, next, opts) do
-    {:ok, ash_opts} = AshGrpc.Authenticator.fetch_opts(stream)
-    echo = stream.http_request_headers[opts[:header]]
-    reply = next.(request, stream)
-    GRPC.Server.set_trailers(stream, %{"x-echo" => "#{echo} for #{ash_opts[:actor].name}"})
-    reply
+    case AshGrpc.Authenticator.fetch_opts(stream) do
+      {:ok, ash_opts} ->
+        echo = stream.http_request_headers[opts[:header]]
+        reply = next.(request, stream)
+        GRPC.Server.set_trailers(stream, %{"x-echo" => "#{echo} for #{ash_opts[:actor].name}"})
+        reply
+
+      :error ->
+        next.(request, stream)
+    end
   end
 end
 ```
@@ -36,6 +41,10 @@ end
 - **Authentication runs first.** A refused call reaches no interceptor.
   `AshGrpc.Authenticator.fetch_opts/1` gives the others the authenticator's
   `actor`, `tenant` and `context`.
+- **Health calls skip authentication** (see `health: true` in
+  [Endpoint options](endpoint-options.md)). For them `fetch_opts/1` returns
+  `:error`. Pass such a call on with `next`, as the example does, or every
+  health probe fails.
 - **The first interceptor listed is the outermost.** With `[A, B]`, `A` runs
   before `B` on the way in and after it on the way out.
 - **Request metadata** is `stream.http_request_headers`, keys lowercase.

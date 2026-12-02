@@ -39,10 +39,7 @@ So the file is the memory, and three things follow:
   Otherwise the build numbers from 1 again and serves different numbers.
 
 You can write a number yourself: `fields [:id, :body, title: 7]`. A written
-number is used as is, and the automatic ones go around it. Pinning is also
-how to rename a field and keep its number: `fields [:id, headline: 2]` where
-the file had `title = 2`. (The generator reports the rename as breaking,
-since generated client code changes names; pass `--allow-breaking`.)
+number is used as is, and the automatic ones go around it.
 
 Written numbers that clash stop the build with the message and field named:
 a number the file gives to another field that is still listed without a
@@ -92,6 +89,28 @@ rpc MyApp.Blog.Post, :get_post, :by_id, args: [id: 1], reserved: [2]
 
 The `.proto` gets `reserved 3;` in the message. A field using a reserved
 number, or a number listed twice in `reserved`, stops the build.
+
+## Rename a field
+
+Without a pinned number, a rename is a removal and an addition: the old number
+is reserved and the new name gets a new number. The old field is gone for
+clients.
+
+To keep the number, pin it: `fields [:id, headline: 2]` where the file had
+`title = 2`. The wire stays the same, so old clients keep working. But clients
+generated from the new file get a field called `headline`, so their code must
+change. `mix ash_grpc.gen.protos` therefore refuses and says only the name
+changed. If you mean it, run it again with `--allow-breaking`.
+
+`fields` pins the number in the resource's message only. Each request message
+that takes the field as an input has its own number for it. Pin it there too,
+in the rpc's `args`, or old clients that send the old field are ignored:
+
+```elixir
+rpc MyApp.Blog.Post, :create_post, :create, args: [:body, headline: 1]
+```
+
+`args` is then the whole list of inputs, so name the other ones as well.
 
 ## Deprecate
 

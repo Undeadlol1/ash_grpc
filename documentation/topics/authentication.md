@@ -33,7 +33,9 @@ use AshGrpc.Endpoint, domains: [MyApp.Blog], authenticator: MyAppWeb.GrpcAuthent
 
 `authenticate/1` is called once per call with the request headers: a map of
 lowercase string keys to string values. A client sends them as gRPC metadata.
-The `grpc-timeout` deadline header is among them.
+The `grpc-timeout` deadline header is among them. A binary header (a key ending
+in `-bin`) arrives as the base64 text the client sent: decode it with
+`Base.decode64/2`. A key sent twice arrives as one value joined with `", "`.
 
 | Returns | The call |
 |---|---|

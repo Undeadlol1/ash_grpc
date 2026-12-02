@@ -76,6 +76,16 @@ that asks for gzip answers `UNIMPLEMENTED`.
 `compressors` takes any module that implements `GRPC.Compressor`. The health
 service does not take part: a probe never asks for compression.
 
+## Message size
+
+A request larger than 4 MB is answered `RESOURCE_EXHAUSTED`. Raise the limit,
+in bytes, where the endpoint starts:
+
+    {MyAppWeb.GrpcEndpoint, port: 50051, max_body_size: 40_000_000}
+
+Responses have no limit on the server, but most clients refuse a response over
+4 MB unless told otherwise. Page a large list instead of raising that.
+
 ## Server reflection
 
 Reflection lets `grpcurl` and Postman list and call your services without a
@@ -94,6 +104,10 @@ Add the package, then turn it on:
 Without the package, `reflection: true` stops the build and says what to add.
 The endpoint serves the v1 and v1alpha reflection services and starts the
 reflection supervisor itself.
+
+`grpcurl` prints field names in snake_case (`inserted_at`), because the
+`.proto` gives each field that JSON name. Clients generated from the `.proto`
+use their language's own names (`insertedAt` in Dart).
 
 Reflection calls go through your authenticator like every other call, so send
 the same header:

@@ -166,6 +166,22 @@ defmodule AshGrpc.PageSortFilterTest do
       assert {counted.count, uncounted.count} == {5, nil}
     end
 
+    test "count: true with no limit and no default limit still answers the count", %{
+      channel: channel,
+      owner: owner,
+      metadata: metadata
+    } do
+      shelve_five!(owner)
+
+      request = %V1.CountBooksRequest{count: true}
+      assert {:ok, response} = Stub.count_books(channel, request, metadata: metadata)
+
+      assert {length(response.result), response.count} == {5, 5}
+
+      assert {:ok, plain} = Stub.count_books(channel, %V1.CountBooksRequest{}, metadata: metadata)
+      assert {length(plain.result), plain.count} == {5, nil}
+    end
+
     test "keyset pages forward and back", %{channel: channel, owner: owner, metadata: metadata} do
       shelve_five!(owner)
 
@@ -189,6 +205,41 @@ defmodule AshGrpc.PageSortFilterTest do
       assert second.has_more
       assert titles(back.result) == ["a", "b"]
       refute back.has_more
+    end
+
+    test "keyset paging with no sort walks every record once and ends", %{
+      channel: channel,
+      owner: owner,
+      metadata: metadata
+    } do
+      shelve_five!(owner)
+
+      walk = fn walk, after_keyset, seen ->
+        response =
+          page!(channel, metadata, %V1.PageBooksRequest{limit: 1, after: after_keyset})
+
+        seen = seen ++ titles(response.result)
+
+        if response.has_more and length(seen) < 10,
+          do: walk.(walk, response.last_keyset, seen),
+          else: seen
+      end
+
+      assert Enum.sort(walk.(walk, nil, [])) == ["a", "b", "c", "d", "e"]
+    end
+
+    test "a list with no limit is everything, so it carries no keysets", %{
+      channel: channel,
+      owner: owner,
+      metadata: metadata
+    } do
+      shelve_five!(owner)
+
+      assert {:ok, response} =
+               Stub.scroll_books(channel, %V1.ScrollBooksRequest{}, metadata: metadata)
+
+      assert {length(response.result), response.first_keyset, response.last_keyset} ==
+               {5, nil, nil}
     end
 
     test "a malformed keyset is INVALID_ARGUMENT", %{channel: channel, metadata: metadata} do

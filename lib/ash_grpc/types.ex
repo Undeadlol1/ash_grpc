@@ -17,7 +17,7 @@ defmodule AshGrpc.Types do
   | decimal | `string` |
   | binary | `bytes` |
   | url_encoded_binary | `string` (unpadded URL-safe base64) |
-  | embedded resource with a `grpc` block | its message |
+  | embedded resource with `AshGrpc.Resource` | its message |
   | typed struct; map, keyword, struct or tuple with `fields` | a nested message |
   | `{:array, {:array, type}}` | `repeated` of a wrapper message with `repeated type values = 1` |
   | union | a nested message with one `oneof` of its types |

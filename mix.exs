@@ -82,6 +82,7 @@ defmodule AshGrpc.MixProject do
           AshGrpc.Domain,
           AshGrpc.Endpoint,
           AshGrpc.Authenticator,
+          AshGrpc.Authenticator.Interceptor,
           AshGrpc.Notifier
         ],
         Configuration: [AshGrpc.Resource.Info, AshGrpc.Domain.Info],

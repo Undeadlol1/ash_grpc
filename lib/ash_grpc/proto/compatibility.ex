@@ -91,8 +91,8 @@ defmodule AshGrpc.Proto.Compatibility do
           {:ok, new_field} ->
             [
               "message #{name}: field #{number} changed from `#{describe_changed(old_field)}` " <>
-                "to `#{describe_changed(new_field)}`. Give the new meaning a new number and " <>
-                "add `reserved #{number}` to #{name}."
+                "to `#{describe_changed(new_field)}`. " <>
+                advice(old_field, new_field, name, number)
             ]
 
           :error ->
@@ -118,6 +118,15 @@ defmodule AshGrpc.Proto.Compatibility do
       end
 
     fields ++ reserved
+  end
+
+  defp advice(old, new, name, number) do
+    if %{old | name: new.name} == new do
+      "Only the name changed: the wire stays the same, but generated client code " <>
+        "gets a new field name. If you mean to rename it, pass `--allow-breaking`."
+    else
+      "Give the new meaning a new number and add `reserved #{number}` to #{name}."
+    end
   end
 
   defp describe(%{label: label, type: type, name: name}) do
@@ -295,7 +304,9 @@ defmodule AshGrpc.Proto.Compatibility do
     case schema.messages[message].fields do
       %{^number => other} ->
         raise ArgumentError,
-              "message #{message} uses number #{number} for both `#{other.name}` and `#{field.name}`"
+              "message #{message} uses number #{number} for both `#{other.name}` and `#{field.name}`. " <>
+                "Two branches may each have added a field. In the file, give one of them " <>
+                "a number the message does not use yet."
 
       _ ->
         put_in(schema.messages[message].fields[number], field)
