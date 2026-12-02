@@ -4,9 +4,26 @@ The surest test of an endpoint is a real call over a socket: the same path a
 client takes, with the authenticator, interceptors, policies and error mapping
 all in play. The library's own tests work this way.
 
+## Do not start the endpoint in tests
+
+An endpoint listens under one fixed name. A second `start_supervised!` of the
+same endpoint fails with `eaddrinuse` when your app already started it, even on
+port `0`. So leave it out of the supervision tree in the test environment:
+
+```elixir
+# config/config.exs
+config :my_app, start_grpc: config_env() != :test
+
+# lib/my_app/application.ex
+children =
+  if Application.get_env(:my_app, :start_grpc, true),
+    do: [{MyAppWeb.GrpcEndpoint, port: 50051}],
+    else: []
+```
+
 ## Start the endpoint on a free port
 
-Port `0` lets the system pick one. Ask `:ranch` which, then connect:
+Now the test starts it. Port `0` lets the system pick one. Ask `:ranch` which, then connect:
 
 ```elixir
 defmodule MyAppWeb.GrpcSupport do
