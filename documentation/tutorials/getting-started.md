@@ -10,14 +10,14 @@ steps 3 and 4 below (it creates an authenticator that refuses every call, and
 the endpoint, started on port 50051):
 
 ```sh
-mix igniter.install ash_grpc@github:Undeadlol1/ash_grpc
+mix igniter.install ash_grpc
 ```
 
 Or by hand:
 
 ```elixir
 def deps do
-  [{:ash_grpc, github: "Undeadlol1/ash_grpc"}]
+  [{:ash_grpc, "~> 0.1.0"}]
 end
 ```
 

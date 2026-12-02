@@ -61,7 +61,7 @@ public attributes the `:create` action accepts. Nothing else is written. That's 
 With [Igniter](https://hexdocs.pm/igniter):
 
 ```sh
-mix igniter.install ash_grpc@github:Undeadlol1/ash_grpc
+mix igniter.install ash_grpc
 ```
 
 It adds the package, an endpoint, an authenticator that refuses every call
@@ -70,7 +70,7 @@ until you fill it in, and the configuration. By hand, add the package:
 ```elixir
 def deps do
   [
-    {:ash_grpc, github: "Undeadlol1/ash_grpc"}
+    {:ash_grpc, "~> 0.1.0"}
   ]
 end
 ```

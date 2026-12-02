@@ -6,7 +6,7 @@ rules before writing code that uses it.
 
 ## Setup
 
-- Add `{:ash_grpc, github: "Undeadlol1/ash_grpc"}` to deps. If resources use policies, the
+- Add `{:ash_grpc, "~> 0.1.0"}` to deps. If resources use policies, the
   application also needs a SAT solver such as `:picosat_elixir`.
 - Resource: `extensions: [AshGrpc.Resource]`. It sends every public field, so
   no `grpc` block is needed. The message is named after the module's last
