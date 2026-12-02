@@ -13,7 +13,7 @@ message and, for invalid input, details.
 | Ash invalid input | `INVALID_ARGUMENT` | `Invalid request`, with field violations |
 | Ash forbidden | `PERMISSION_DENIED` | `Forbidden` |
 | record not found | `NOT_FOUND` | `Not found` |
-| client deadline passed | `DEADLINE_EXCEEDED` | `Deadline exceeded` |
+| client deadline passed | `DEADLINE_EXCEEDED` | `Deadline exceeded` or `Deadline expired` |
 | anything else | `INTERNAL` | `Internal error` |
 
 Details:
