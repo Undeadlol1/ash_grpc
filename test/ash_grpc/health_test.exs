@@ -60,6 +60,14 @@ defmodule AshGrpc.HealthTest do
     end
   end
 
+  describe "health with an interceptor that reads fetch_opts" do
+    test "an interceptor with an :error branch lets Check answer SERVING" do
+      channel = start(AshGrpc.TestSupport.HealthInterceptorEndpoint)
+
+      assert {:ok, %HealthCheckResponse{status: :SERVING}} = check(channel, "")
+    end
+  end
+
   describe "health off" do
     test "calling the health service finds no such route (HTTP 404)" do
       channel = start(Endpoint)
