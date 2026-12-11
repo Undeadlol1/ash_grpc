@@ -59,7 +59,7 @@ Expose Ash resources over gRPC.
 
 ### Errors
 
-- Ash errors are mapped to gRPC statuses. Field violation descriptions are the error's own message; only invalid-class errors are described to clients, and an invalid error wrapping any other class is `INTERNAL`. When a call has both a forbidden and an invalid error, the forbidden one wins, in any order.
+- Ash errors are mapped to gRPC statuses. Field violation descriptions are the error's own message; only invalid-class errors are described to clients, and an invalid error wrapping any other class is `INTERNAL`. Two invalid errors whose Ash text holds internal state are not passed through: a stale record gets a fixed description, and more than one result is `INTERNAL`. When a call has both a forbidden and an invalid error, the forbidden one wins, in any order.
 - `INVALID_ARGUMENT` carries a `google.rpc.BadRequest` detail, then one `google.rpc.ErrorInfo` detail per field violation: `reason` is the Ash error's code (module name in snake_case, e.g. `required`), `domain` is `ash`, `metadata["field"]` is the field path.
 - An integer or sum that does not fit `int64` answers `OUT_OF_RANGE`.
 - A violation inside a list names the item in brackets: `labels[1].text`.
