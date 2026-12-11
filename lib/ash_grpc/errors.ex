@@ -71,7 +71,11 @@ defmodule AshGrpc.Errors do
       Enum.any?(errors, &is_struct(&1, Ash.Error.Invalid.Timeout)) ->
         rpc_error(:deadline_exceeded, "Deadline exceeded")
 
-      Enum.any?(errors, &(&1.class != :invalid)) ->
+      # A non-invalid error, or one whose text carries the inspected query.
+      Enum.any?(
+        errors,
+        &(&1.class != :invalid or is_struct(&1, Ash.Error.Invalid.MultipleResults))
+      ) ->
         internal(whole)
 
       true ->
@@ -111,6 +115,10 @@ defmodule AshGrpc.Errors do
         )
     end
   end
+
+  # Ash's StaleRecord message carries the resource and the inspected filter.
+  defp description(%Ash.Error.Changes.StaleRecord{}),
+    do: "The record changed or is out of reach; read it again and retry"
 
   # Ash's InvalidArgument message ends with the inspected value, a stray `nil` when it has none.
   defp description(error) do

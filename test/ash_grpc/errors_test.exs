@@ -72,6 +72,37 @@ defmodule AshGrpc.ErrorsTest do
     assert log =~ "secret_table"
   end
 
+  test "a stale record never sends the filter or resource it failed on" do
+    error =
+      Errors.to_rpc_error(
+        Ash.Error.Changes.StaleRecord.exception(
+          resource: AshGrpc.TestSupport.Post,
+          filter: %{owner_id: "secret-owner"}
+        )
+      )
+
+    assert error.status == Status.invalid_argument()
+    assert [%{description: description}] = violations(error)
+    refute description =~ "secret-owner"
+    refute description =~ "TestSupport"
+    assert [%{reason: "stale_record"}] = error_infos(error)
+  end
+
+  test "more than one result is INTERNAL and never sends the query" do
+    log =
+      capture_log(fn ->
+        error =
+          Errors.to_rpc_error(
+            Ash.Error.Invalid.MultipleResults.exception(count: 2, query: "secret-query")
+          )
+
+        assert error.status == Status.internal()
+        assert error.message == "Internal error"
+      end)
+
+    assert log =~ "secret-query"
+  end
+
   test "not found is NOT_FOUND" do
     error =
       Errors.to_rpc_error(Ash.Error.Query.NotFound.exception(resource: AshGrpc.TestSupport.Post))
