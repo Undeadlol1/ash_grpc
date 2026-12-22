@@ -21,7 +21,11 @@ defmodule AshGrpc.TestSupport.RecordingInterceptor do
 
     result = next.(request, stream)
     Authenticator.report(headers, {:after, name})
-    GRPC.Server.set_trailers(stream, %{"x-seen-by" => "#{headers["x-echo"]} via #{name}"})
+
+    GRPC.Server.set_trailers(stream, %{
+      "x-seen-by" => "#{headers["x-echo"] || "nobody"} via #{name}"
+    })
+
     result
   end
 end
