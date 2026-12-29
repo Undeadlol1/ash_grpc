@@ -2,7 +2,9 @@
 
 The `.proto` files are the contract. Write them with `mix ash_grpc.gen.protos`
 (see [Getting started](getting-started.md)), commit them, and
-generate a client in any language with that language's `protoc` plugin. Nothing
+generate a client in any language with
+[`protoc`](https://protobuf.dev/installation/), protobuf's code generator, and
+that language's plugin for it. Nothing
 in the files is specific to Elixir.
 
 The examples below use the `gadgets/v1.proto` that `mix ash_grpc.gen.protos`

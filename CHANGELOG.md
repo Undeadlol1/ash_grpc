@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 — 2026-12-29
+
+### Docs
+
+- The README now says what gRPC is in a few lines, for readers who have never used it, with links to the gRPC and protobuf docs. The guides explain `package`, "stub" and `protoc` where they first appear.
+
 ## 0.1.0 — 2026-12-02
 
 Expose Ash resources over gRPC.
