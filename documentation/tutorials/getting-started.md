@@ -100,8 +100,7 @@ defmodule MyApp.Blog do
 end
 ```
 
-`package` is the namespace at the top of the `.proto` file. It keeps your
-names apart from those of other files.
+`package` is the `package` line of the `.proto` file (step 5).
 
 The request fields come from the action: an update gets the primary key (`id`),
 which the server looks the record up with, then the attributes the action
