@@ -102,7 +102,6 @@ end
 
 `package` is the `package` line of the `.proto` file (step 5).
 
-The request fields come from the action: an update gets the primary key (`id`),
 which the server looks the record up with, then the attributes the action
 accepts and its public arguments, then `clear_fields`. Numbers are chosen for
 you. A list rpc can page, sort and filter without anything written. See
