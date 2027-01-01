@@ -56,6 +56,15 @@ field. A call runs the Ash action as the caller, with its policies. The
 request of `ListPosts` can page, sort and filter, and `CreatePost` takes the
 public attributes the `:create` action accepts. Nothing else is written. That's it.
 
+### New to gRPC?
+
+[gRPC](https://grpc.io/docs/what-is-grpc/introduction/) lets another app call
+your server the way it calls a function. A `.proto` file is the contract: it
+lists the calls (`rpc`), groups them into services, and describes the data
+they carry (messages). Each language generates its client from that file with
+a tool named `protoc`. The data travels as [protobuf](https://protobuf.dev),
+a compact binary format.
+
 ## Installation
 
 With [Igniter](https://hexdocs.pm/igniter):

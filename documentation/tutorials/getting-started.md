@@ -100,7 +100,8 @@ defmodule MyApp.Blog do
 end
 ```
 
-The request fields come from the action: an update gets the primary key (`id`),
+`package` is the `package` line of the `.proto` file (step 5).
+
 which the server looks the record up with, then the attributes the action
 accepts and its public arguments, then `clear_fields`. Numbers are chosen for
 you. A list rpc can page, sort and filter without anything written. See
@@ -236,7 +237,8 @@ it. See [Evolving your schema](evolving-your-schema.md).
 
 ## 6. Call it
 
-From Elixir, use the generated stub. Request and response messages are
+From Elixir, use the generated stub, the client module with one function per
+rpc. Request and response messages are
 structs under the endpoint module:
 
 ```elixir
